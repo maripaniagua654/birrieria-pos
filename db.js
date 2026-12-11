@@ -7,9 +7,9 @@ export const pool = mysql.createPool({
   user: process.env.DB_USER,
   password: process.env.DB_PASS,
   database: process.env.DB_NAME,
-  port: process.env.DB_PORT || 3306, // <-- Aseguramos el puerto
+  port: process.env.DB_PORT || 3306,
   ssl: {
-    rejectUnauthorized: false // <-- ESTO ES LO QUE FALTA PARA CLEVER CLOUD
+    rejectUnauthorized: false
   },
   waitForConnections: true,
   connectionLimit: 10,
