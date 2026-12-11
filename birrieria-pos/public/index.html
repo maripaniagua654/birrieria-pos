@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#7a1f1f">
+<title>Birriería POS</title>
+<style>
+  *{box-sizing:border-box;font-family:system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:#f4f1ea;color:#2b1d0e;font-size:15px}
+  header{background:#7a1f1f;color:#fff;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;position:sticky;top:0;z-index:10}
+  header h1{margin:0;font-size:16px}
+  nav{display:flex;gap:4px;flex-wrap:wrap}
+  nav button{background:#a33;color:#fff;border:none;padding:7px 11px;border-radius:6px;cursor:pointer;font-size:13px;transition:background 0.2s}
+  nav button.active{background:#f1c40f;color:#2b1d0e;font-weight:bold}
+  .vista{display:none;padding:14px;max-width:1100px;margin:auto}
+  .vista.activa{display:block}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:760px){.grid{grid-template-columns:1fr}}
+  .card{background:#fff;border-radius:10px;padding:14px;box-shadow:0 2px 8px rgba(0,0,0,.1)}
+  .card h2{margin-top:0;font-size:16px;border-bottom:2px solid #7a1f1f;padding-bottom:6px}
+  select,input,button{font-size:14px;padding:8px;border-radius:6px;border:1px solid #ccc}
+  button.primario{background:#7a1f1f;color:#fff;border:none;cursor:pointer;font-weight:bold}
+  button.primario:hover{background:#a33}
+  button.efectivo{background:#27ae60;color:#fff;border:none;padding:12px 16px;border-radius:8px;cursor:pointer;font-weight:bold;font-size:15px}
+  button.transfer{background:#2980b9;color:#fff;border:none;padding:12px 16px;border-radius:8px;cursor:pointer;font-weight:bold;font-size:15px}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+  th,td{padding:6px;border-bottom:1px solid #eee;text-align:left}
+  th{background:#f8f5ee}
+  .total{font-size:22px;font-weight:bold;color:#7a1f1f;text-align:right;margin-top:12px}
+  .producto-btn{width:100%;margin:4px 0;text-align:left;background:#fff7e6;border:1px solid #e0cfa0;cursor:pointer;border-radius:6px;padding:9px;font-size:14px}
+  .producto-btn:hover{background:#ffe9b8}
+  .badge{background:#f1c40f;padding:2px 8px;border-radius:10px;font-size:12px;color:#2b1d0e;font-weight:bold}
+  .badge.efectivo{background:#27ae60;color:#fff}
+  .badge.transferencia{background:#2980b9;color:#fff}
+  .badge.abierta{background:#f39c12;color:#fff}
+  .badge.pagada{background:#27ae60;color:#fff}
+  .msg{color:#060;font-size:13px;margin:6px 0;min-height:18px}
+  .fila{display:flex;gap:8px;align-items:center;margin:6px 0;flex-wrap:wrap}
+  .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:100;padding:16px}
+  .modal-bg.show{display:flex}
+  .modal{background:#fff;border-radius:12px;padding:20px;max-width:420px;width:100%}
+  .modal h3{margin-top:0;color:#7a1f1f}
+  .total-modal{font-size:28px;font-weight:bold;color:#7a1f1f;text-align:center;margin:14px 0}
+  .btn-mini{padding:3px 8px;font-size:13px;cursor:pointer;border-radius:4px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🍲 Birriería LA CHIAPANECA</h1>
+  <nav>
+    <button data-v="orden" class="active">🧾 Orden</button>
+    <button data-v="inventario">📦 Inventario</button>
+    <button data-v="gastos">💸 Gastos</button>
+    <button data-v="caja">💰 Caja</button>
+    <button data-v="historial">🔍 Historial</button>
+  </nav>
+</header>
+
+<!-- ============ VISTA ORDEN ============ -->
+<section id="v-orden" class="vista activa">
+  <div class="grid">
+    <div class="card">
+      <h2>1️⃣ Mesa y menú</h2>
+      <div class="fila">
+        <label>Mesa:</label>
+        <select id="selMesa"></select>
+        <button class="primario" onclick="abrirOrden()">Abrir orden</button>
+      </div>
+      <div id="menuProductos"></div>
+    </div>
+    <div class="card">
+      <h2>2️⃣ Orden actual <span id="lblMesa" class="badge"></span></h2>
+      <table>
+        <thead><tr><th>Producto</th><th>Cant</th><th>Precio</th><th>Subtotal</th><th></th></tr></thead>
+        <tbody id="tbodyOrden"></tbody>
+      </table>
+      <div class="total" id="totalOrden">Total: $0.00</div>
+      <div class="fila" style="margin-top:12px">
+        <button class="primario" onclick="abrirModalPago()">✅ Cobrar</button>
+      </div>
+      <div id="msgOrden" class="msg"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ VISTA INVENTARIO ============ -->
+<section id="v-inventario" class="vista">
+  <div class="card">
+    <h2>📦 Inventario</h2>
+    <details style="margin:10px 0;background:#fff7e6;padding:10px;border-radius:8px">
+      <summary style="cursor:pointer;font-weight:bold">➕ Agregar nuevo producto</summary>
+      <div class="fila" style="margin-top:10px">
+        <input id="nuevoNombre" placeholder="Nombre" style="flex:2;min-width:140px">
+        <input id="nuevoPrecio" type="number" min="0" step="0.01" placeholder="Precio" style="width:110px">
+        <input id="nuevoStock" type="number" min="0" placeholder="Stock" value="0" style="width:90px">
+        <select id="nuevoTipo">
+          <option value="comida">Comida</option>
+          <option value="bebida">Bebida</option>
+        </select>
+        <select id="nuevaCategoria"></select>
+        <button class="primario" onclick="crearProducto()">Guardar</button>
+      </div>
+      <div id="msgInv" class="msg"></div>
+    </details>
+    <table>
+      <thead>
+        <tr>
+          <th>Producto</th><th>Tipo</th><th>Precio</th>
+          <th>Stock</th><th>Actualizar</th><th>Editar</th><th>Eliminar</th>
+        </tr>
+      </thead>
+      <tbody id="tbodyInv"></tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ============ VISTA GASTOS ============ -->
+<section id="v-gastos" class="vista">
+  <div class="card">
+    <h2>💸 Registro de Gastos</h2>
+    
+    <div class="fila" style="margin: 10px 0; background:#fff7e6; padding:10px; border-radius:8px;">
+      <input id="gastoDesc" placeholder="Descripción (ej. Compra de tortillas)" style="flex:2">
+      <input id="gastoMonto" type="number" min="0" step="0.01" placeholder="Monto $" style="width:120px">
+      <button class="primario" onclick="crearGasto()">Registrar Gasto</button>
+    </div>
+    <div id="msgGasto" class="msg"></div>
+
+    <h3>Gastos pendientes de corte</h3>
+    <table>
+      <thead><tr><th>Fecha</th><th>Descripción</th><th>Monto</th></tr></thead>
+      <tbody id="tbodyGastos"></tbody>
+    </table>
+    <div class="total" id="totalGastosPendientes" style="color:#e74c3c">Total Gastos: $0.00</div>
+  </div>
+</section>
+
+<!-- ============ VISTA CAJA ============ -->
+<section id="v-caja" class="vista">
+  <div class="card">
+    <h2>💰 Corte de Caja</h2>
+    
+    <div class="fila" style="margin: 10px 0; background:#e8f4f8; padding:10px; border-radius:8px;">
+      <label>Fondo inicial en caja (cambio):</label>
+      <input id="fondoInicial" type="number" min="0" step="0.01" placeholder="Monto $" style="width:120px">
+      <button class="primario" onclick="guardarFondo()">Actualizar Fondo</button>
+    </div>
+    <div id="msgFondo" class="msg"></div>
+
+    <div class="fila">
+      <button class="primario" onclick="hacerCorte()">Generar corte ahora</button>
+      <span id="msgCaja" class="msg"></span>
+    </div>
+    
+    <h3>Resumen pendiente de corte</h3>
+    <table>
+      <thead><tr><th>Concepto</th><th>Total</th></tr></thead>
+      <tbody id="tbodyResumen"></tbody>
+    </table>
+
+    <h3>Órdenes pagadas (no cortadas)</h3>
+    <table>
+      <thead><tr><th>Folio</th><th>Mesa</th><th>Método</th><th>Total</th></tr></thead>
+      <tbody id="tbodyPagadas"></tbody>
+    </table>
+
+    <h3>Historial de cortes</h3>
+    <table>
+      <thead><tr><th>#</th><th>Cierre</th><th>Fondo Inicial</th><th>Ventas Efe.</th><th>Ventas Trans.</th><th>Gastos</th><th>Efectivo Real</th></tr></thead>
+      <tbody id="tbodyCortes"></tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ============ VISTA HISTORIAL ============ -->
+<section id="v-historial" class="vista">
+  <div class="card">
+    <h2>🔍 Historial de órdenes</h2>
+    <div class="fila">
+      <input id="buscar" placeholder="Buscar folio, mesa, método o producto..." style="flex:1" oninput="renderHistorial()">
+    </div>
+    <table>
+      <thead><tr><th>Folio</th><th>Mesa</th><th>Fecha</th><th>Estado</th><th>Pago</th><th>Total</th><th></th></tr></thead>
+      <tbody id="tbodyHist"></tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ============ MODAL PAGO ============ -->
+<div class="modal-bg" id="modalPago">
+  <div class="modal">
+    <h3>💳 Cobrar orden</h3>
+    <div class="total-modal" id="modalTotal">$0.00</div>
+    <p>Selecciona el método de pago:</p>
+    <div style="display:flex;gap:10px">
+      <button class="efectivo" style="flex:1" onclick="confirmarPago('efectivo')">💵 Efectivo</button>
+      <button class="transfer" style="flex:1" onclick="confirmarPago('transferencia')">🏦 Transferencia</button>
+    </div>
+    <div style="text-align:right;margin-top:14px">
+      <button onclick="cerrarModal()">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL EDITAR PRODUCTO ============ -->
+<div class="modal-bg" id="modalEditar">
+  <div class="modal">
+    <h3>✏️ Editar producto</h3>
+    <div class="fila"><label style="width:90px">Nombre:</label>
+      <input id="editNombre" style="flex:1"></div>
+    <div class="fila"><label style="width:90px">Precio:</label>
+      <input id="editPrecio" type="number" min="0" step="0.01" style="flex:1"></div>
+    <div class="fila"><label style="width:90px">Stock:</label>
+      <input id="editStock" type="number" min="0" style="flex:1"></div>
+    <div class="fila"><label style="width:90px">Tipo:</label>
+      <select id="editTipo" style="flex:1">
+        <option value="comida">Comida</option>
+        <option value="bebida">Bebida</option>
+      </select></div>
+    <div class="fila"><label style="width:90px">Categoría:</label>
+      <select id="editCategoria" style="flex:1"></select></div>
+    <div id="msgEdit" class="msg"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
+      <button onclick="cerrarModalEditar()">Cancelar</button>
+      <button class="primario" onclick="guardarEdicion()">Guardar cambios</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = '/api';
+let ordenActual = null;
+let productosCache = [];
+let categoriasCache = [];
+let idProductoEditando = null;
+
+/* ---------- NAVEGACIÓN ---------- */
+document.querySelectorAll('nav button').forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll('nav button').forEach(x => x.classList.remove('active'));
+    document.querySelectorAll('.vista').forEach(v => v.classList.remove('activa'));
+    b.classList.add('active');
+    document.getElementById('v-' + b.dataset.v).classList.add('activa');
+    
+    if (b.dataset.v === 'inventario') { renderInventario(); cargarCategorias(); }
+    if (b.dataset.v === 'caja') renderCaja();
+    if (b.dataset.v === 'gastos') renderGastos();
+    if (b.dataset.v === 'historial') renderHistorial();
+  };
+});
+
+/* ---------- CARGA INICIAL ---------- */
+async function cargarBase() {
+  productosCache = await (await fetch(`${API}/productos`)).json();
+  const mesas = await (await fetch(`${API}/mesas`)).json();
+  document.getElementById('selMesa').innerHTML = mesas.map(m =>
+    `<option value="${m.numero}">Mesa ${m.numero} (${m.estado})</option>`
+  ).join('');
+  renderMenu();
+}
+
+async function cargarCategorias() {
+  categoriasCache = await (await fetch(`${API}/productos/categorias`)).json();
+  document.getElementById('nuevaCategoria').innerHTML = categoriasCache.map(c =>
+    `<option value="${c.id_categoria}">${c.nombre}</option>`
+  ).join('');
+}
+
+function renderMenu() {
+  const cont = document.getElementById('menuProductos');
+  const grupos = { comida: '🍽️ Comida', bebida: '🥤 Bebidas' };
+  cont.innerHTML = Object.entries(grupos).map(([tipo, titulo]) => {
+    const prods = productosCache.filter(p => p.tipo === tipo);
+    return `<h3>${titulo}</h3>` + prods.map(p =>
+      `<button class="producto-btn" onclick="agregarProducto(${p.id_producto})">
+        ${p.nombre} — <b>$${Number(p.precio).toFixed(2)}</b> <small>(stock: ${p.stock})</small>
+      </button>`).join('');
+  }).join('');
+}
+
+/* ---------- ORDEN ---------- */
+async function abrirOrden() {
+  const mesa = +document.getElementById('selMesa').value;
+  const ord = await (await fetch(`${API}/ordenes/abrir`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mesa })
+  })).json();
+  ordenActual = ord;
+  renderOrdenActual();
+  document.getElementById('msgOrden').textContent = `✔ Orden #${ord.id_orden} en mesa ${ord.mesa}`;
+}
+
+async function agregarProducto(idProd) {
+  if (!ordenActual) {
+    document.getElementById('msgOrden').textContent = '⚠️ Abre una orden primero.';
+    return;
+  }
+  const r = await fetch(`${API}/ordenes/${ordenActual.id_orden}/items`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id_producto: idProd, cantidad: 1 })
+  });
+  if (!r.ok) {
+    const e = await r.json();
+    document.getElementById('msgOrden').textContent = '⚠️ ' + e.error;
+    return;
+  }
+  ordenActual = await r.json();
+  renderOrdenActual();
+  productosCache = await (await fetch(`${API}/productos`)).json();
+  renderMenu();
+}
+
+function renderOrdenActual() {
+  const lbl = document.getElementById('lblMesa');
+  const tb = document.getElementById('tbodyOrden');
+  if (!ordenActual) {
+    lbl.textContent = '';
+    tb.innerHTML = '<tr><td colspan="5">Sin orden activa</td></tr>';
+    document.getElementById('totalOrden').textContent = 'Total: $0.00';
+    return;
+  }
+  lbl.textContent = `Mesa ${ordenActual.mesa} · Folio #${ordenActual.id_orden}`;
+  if (ordenActual.items.length === 0) {
+    tb.innerHTML = '<tr><td colspan="5" style="color:#888">Agrega productos del menú →</td></tr>';
+  } else {
+    tb.innerHTML = ordenActual.items.map(i => `
+      <tr>
+        <td>${i.nombre}</td>
+        <td>
+          <button class="btn-mini" onclick="cambiarCant(${i.id_detalle}, ${i.cantidad - 1})">−</button>
+          ${i.cantidad}
+          <button class="btn-mini" onclick="cambiarCant(${i.id_detalle}, ${i.cantidad + 1})">+</button>
+        </td>
+        <td>$${Number(i.precio_unitario).toFixed(2)}</td>
+        <td>$${Number(i.subtotal).toFixed(2)}</td>
+        <td><button class="btn-mini" onclick="cambiarCant(${i.id_detalle}, 0)">🗑️</button></td>
+      </tr>`).join('');
+  }
+  document.getElementById('totalOrden').textContent = 'Total: $' + Number(ordenActual.total).toFixed(2);
+}
+
+async function cambiarCant(idDetalle, cantidad) {
+  const r = await fetch(`${API}/ordenes/${ordenActual.id_orden}/items/${idDetalle}`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ cantidad })
+  });
+  if (!r.ok) {
+    const e = await r.json();
+    document.getElementById('msgOrden').textContent = '⚠️ ' + e.error;
+    return;
+  }
+  ordenActual = await r.json();
+  renderOrdenActual();
+  productosCache = await (await fetch(`${API}/productos`)).json();
+  renderMenu();
+}
+
+function abrirModalPago() {
+  if (!ordenActual || ordenActual.items.length === 0) {
+    document.getElementById('msgOrden').textContent = '⚠️ La orden está vacía.';
+    return;
+  }
+  document.getElementById('modalTotal').textContent = '$' + Number(ordenActual.total).toFixed(2);
+  document.getElementById('modalPago').classList.add('show');
+}
+function cerrarModal() {
+  document.getElementById('modalPago').classList.remove('show');
+}
+async function confirmarPago(metodo) {
+  const r = await fetch(`${API}/ordenes/${ordenActual.id_orden}/pagar`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ metodo_pago: metodo })
+  });
+  if (!r.ok) {
+    const e = await r.json();
+    document.getElementById('msgOrden').textContent = '⚠️ ' + e.error;
+    cerrarModal();
+    return;
+  }
+  const o = await r.json();
+  cerrarModal();
+  document.getElementById('msgOrden').textContent =
+    `✅ Orden #${o.id_orden} cobrada en ${metodo} por $${Number(o.total).toFixed(2)}. Mesa liberada.`;
+  ordenActual = null;
+  renderOrdenActual();
+  await cargarBase();
+}
+
+/* ---------- INVENTARIO ---------- */
+function renderInventario() {
+  document.getElementById('tbodyInv').innerHTML = productosCache.map(p => `
+    <tr>
+      <td>${p.nombre}</td>
+      <td>${p.tipo}</td>
+      <td>$${Number(p.precio).toFixed(2)}</td>
+      <td>${p.stock}</td>
+      <td><input type="number" min="0" value="${p.stock}" style="width:80px" onchange="setStock(${p.id_producto}, this.value)"></td>
+      <td><button class="btn-mini" style="background:#2980b9;color:#fff" onclick="abrirEditar(${p.id_producto})">✏️</button></td>
+      <td><button class="btn-mini" style="background:#e74c3c;color:#fff" onclick="eliminarProducto(${p.id_producto}, '${p.nombre.replace(/'/g, "\\'")}')">🗑️</button></td>
+    </tr>`).join('');
+}
+async function setStock(id, val) {
+  await fetch(`${API}/productos/${id}/stock`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ stock: parseInt(val) || 0 }) });
+  productosCache = await (await fetch(`${API}/productos`)).json();
+  renderMenu(); renderInventario();
+}
+async function crearProducto() {
+  const nombre = document.getElementById('nuevoNombre').value.trim();
+  const precio = parseFloat(document.getElementById('nuevoPrecio').value);
+  const stock = parseInt(document.getElementById('nuevoStock').value) || 0;
+  const tipo = document.getElementById('nuevoTipo').value;
+  const id_categoria = parseInt(document.getElementById('nuevaCategoria').value);
+  const msg = document.getElementById('msgInv');
+  if (!nombre || isNaN(precio)) { msg.textContent = '⚠️ Nombre y precio son obligatorios'; return; }
+  const r = await fetch(`${API}/productos`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nombre, precio, tipo, id_categoria, stock }) });
+  if (!r.ok) { const e = await r.json(); msg.textContent = '⚠️ ' + e.error; return; }
+  msg.textContent = `✅ Producto "${nombre}" agregado`;
+  document.getElementById('nuevoNombre').value = ''; document.getElementById('nuevoPrecio').value = ''; document.getElementById('nuevoStock').value = '0';
+  productosCache = await (await fetch(`${API}/productos`)).json();
+  renderMenu(); renderInventario();
+}
+async function eliminarProducto(id, nombre) {
+  if (!confirm(`¿Eliminar "${nombre}" del inventario?`)) return;
+  const r = await fetch(`${API}/productos/${id}`, { method: 'DELETE' });
+  if (!r.ok) { const e = await r.json(); alert('⚠️ ' + e.error); return; }
+  productosCache = await (await fetch(`${API}/productos`)).json();
+  renderMenu(); renderInventario();
+}
+function abrirEditar(id) {
+  const p = productosCache.find(x => x.id_producto === id);
+  if (!p) return;
+  idProductoEditando = id;
+  document.getElementById('editNombre').value = p.nombre;
+  document.getElementById('editPrecio').value = p.precio;
+  document.getElementById('editStock').value = p.stock;
+  document.getElementById('editTipo').value = p.tipo;
+  document.getElementById('msgEdit').textContent = '';
+  document.getElementById('editCategoria').innerHTML = categoriasCache.map(c => `<option value="${c.id_categoria}" ${c.id_categoria === p.id_categoria ? 'selected' : ''}>${c.nombre}</option>`).join('');
+  document.getElementById('modalEditar').classList.add('show');
+}
+function cerrarModalEditar() { document.getElementById('modalEditar').classList.remove('show'); idProductoEditando = null; }
+async function guardarEdicion() {
+  const nombre = document.getElementById('editNombre').value.trim();
+  const precio = parseFloat(document.getElementById('editPrecio').value);
+  const stock = parseInt(document.getElementById('editStock').value) || 0;
+  const tipo = document.getElementById('editTipo').value;
+  const id_categoria = parseInt(document.getElementById('editCategoria').value);
+  const msg = document.getElementById('msgEdit');
+  if (!nombre || isNaN(precio)) { msg.textContent = '⚠️ Nombre y precio son obligatorios'; return; }
+  const r = await fetch(`${API}/productos/${idProductoEditando}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nombre, precio, tipo, id_categoria, stock }) });
+  if (!r.ok) { const e = await r.json(); msg.textContent = '⚠️ ' + e.error; return; }
+  cerrarModalEditar();
+  productosCache = await (await fetch(`${API}/productos`)).json();
+  renderMenu(); renderInventario();
+}
+
+/* ---------- GASTOS ---------- */
+async function renderGastos() {
+  const gastos = await (await fetch(`${API}/gastos`)).json();
+  let total = 0;
+  document.getElementById('tbodyGastos').innerHTML = gastos.length
+    ? gastos.map(g => {
+        total += Number(g.monto);
+        return `<tr><td>${new Date(g.fecha).toLocaleString()}</td><td>${g.descripcion}</td><td>$${Number(g.monto).toFixed(2)}</td></tr>`;
+      }).join('')
+    : '<tr><td colspan="3" style="color:#888">Sin gastos pendientes</td></tr>';
+  document.getElementById('totalGastosPendientes').textContent = 'Total Gastos: $' + total.toFixed(2);
+}
+async function crearGasto() {
+  const descripcion = document.getElementById('gastoDesc').value.trim();
+  const monto = parseFloat(document.getElementById('gastoMonto').value);
+  const msg = document.getElementById('msgGasto');
+  if (!descripcion || isNaN(monto)) { msg.textContent = '⚠️ Descripción y monto obligatorios'; return; }
+  const r = await fetch(`${API}/gastos`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ descripcion, monto }) });
+  if (!r.ok) { const e = await r.json(); msg.textContent = '⚠️ ' + e.error; return; }
+  msg.textContent = '✅ Gasto registrado';
+  document.getElementById('gastoDesc').value = ''; document.getElementById('gastoMonto').value = '';
+  renderGastos();
+}
+
+/* ---------- CAJA ---------- */
+async function guardarFondo() {
+  const monto = parseFloat(document.getElementById('fondoInicial').value);
+  if (isNaN(monto) || monto < 0) { document.getElementById('msgFondo').textContent = '⚠️ Monto inválido'; return; }
+  await fetch(`${API}/caja/fondo`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fondo: monto }) });
+  document.getElementById('msgFondo').textContent = '✅ Fondo actualizado';
+  renderCaja();
+}
+
+async function renderCaja() {
+  const data = await (await fetch(`${API}/caja`)).json();
+  if(data.fondoActual !== undefined) document.getElementById('fondoInicial').value = data.fondoActual;
+
+  document.getElementById('tbodyResumen').innerHTML = `
+    <tr><td>🏦 Fondo Inicial</td><td><b>$${(data.resumen.fondoInicial || 0).toFixed(2)}</b></td></tr>
+    <tr><td>💵 Ventas en Efectivo</td><td><b>$${data.resumen.efectivo.toFixed(2)}</b></td></tr>
+    <tr><td>🏦 Ventas por Transferencia</td><td><b>$${data.resumen.transferencia.toFixed(2)}</b></td></tr>
+    <tr><td>💸 Gastos pendientes (-)</td><td><b style="color:#e74c3c">$${data.resumen.totalGastos.toFixed(2)}</b></td></tr>
+    <tr style="background:#ffe9b8; font-size:15px"><td><b>TOTAL VENTAS</b></td><td><b>$${data.resumen.ventasTotales.toFixed(2)}</b></td></tr>
+    <tr style="background:#d4edda"><td><b>EFECTIVO ESPERADO EN CAJA</b></td><td><b>$${data.resumen.efectivoNeto.toFixed(2)}</b></td></tr>`;
+
+  document.getElementById('tbodyPagadas').innerHTML = data.pendientes.length
+    ? data.pendientes.map(o => `<tr><td>#${o.id_orden}</td><td>Mesa ${o.mesa}</td><td><span class="badge ${o.metodo_pago}">${o.metodo_pago || '-'}</span></td><td>$${Number(o.total).toFixed(2)}</td></tr>`).join('')
+    : '<tr><td colspan="4" style="color:#888">Sin órdenes pendientes</td></tr>';
+
+  document.getElementById('tbodyCortes').innerHTML = data.cortes.length
+    ? data.cortes.map(c => {
+        const esperado = Number(c.fondo_inicial || 0) + Number(c.total_efectivo) - Number(c.total_gastos || 0);
+        return `<tr>
+          <td>#${c.id_corte}</td>
+          <td>${new Date(c.fecha_cierre).toLocaleString()}</td>
+          <td>$${Number(c.fondo_inicial || 0).toFixed(2)}</td>
+          <td>$${Number(c.total_efectivo).toFixed(2)}</td>
+          <td>$${Number(c.total_transferencia).toFixed(2)}</td>
+          <td style="color:#e74c3c">-$${Number(c.total_gastos || 0).toFixed(2)}</td>
+          <td><b>$${esperado.toFixed(2)}</b></td>
+        </tr>`;
+      }).join('')
+    : '<tr><td colspan="7" style="color:#888">Sin cortes registrados</td></tr>';
+}
+
+async function hacerCorte() {
+  const r = await fetch(`${API}/caja/corte`, { method: 'POST' });
+  if (!r.ok) { const e = await r.json(); document.getElementById('msgCaja').textContent = '⚠️ ' + e.error; return; }
+  const c = await r.json();
+  document.getElementById('msgCaja').textContent = `✅ Corte #${c.id_corte} generado exitosamente.`;
+  document.getElementById('fondoInicial').value = ''; // Limpiar fondo
+  renderCaja();
+}
+
+/* ---------- HISTORIAL ---------- */
+async function renderHistorial() {
+  const q = document.getElementById('buscar').value;
+  const lista = await (await fetch(`${API}/ordenes?q=${encodeURIComponent(q)}`)).json();
+  document.getElementById('tbodyHist').innerHTML = lista.length
+    ? lista.map(o => `<tr><td>#${o.id_orden}</td><td>Mesa ${o.mesa}</td><td>${new Date(o.fecha).toLocaleString()}</td><td><span class="badge ${o.estado}">${o.estado}</span></td><td>${o.metodo_pago ? `<span class="badge ${o.metodo_pago}">${o.metodo_pago}</span>` : '-'}</td><td>$${Number(o.total).toFixed(2)}</td><td><button class="btn-mini" onclick="verDetalle(${o.id_orden})">👁️</button></td></tr>`).join('')
+    : '<tr><td colspan="7" style="color:#888">Sin resultados</td></tr>';
+}
+
+async function verDetalle(id) {
+  const o = await (await fetch(`${API}/ordenes/${id}`)).json();
+  const txt = o.items.map(i => `• ${i.cantidad}x ${i.nombre} = $${Number(i.subtotal).toFixed(2)}`).join('\n');
+  alert(`Folio #${o.id_orden} — Mesa ${o.mesa}\nEstado: ${o.estado}\nPago: ${o.metodo_pago || '-'}\n\n${txt}\n\nTOTAL: $${Number(o.total).toFixed(2)}`);
+}
+
+/* ---------- INIT ---------- */
+cargarBase();
+cargarCategorias();
+</script>
+</body>
+</html>
