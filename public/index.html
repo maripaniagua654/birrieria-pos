@@ -47,11 +47,12 @@
 </head>
 <body>
 <header>
-  <h1>🍲 Birriería LA CHIAPANECA</h1>
+  <h1>🍲 Birriería POS</h1>
   <nav>
     <button data-v="orden" class="active">🧾 Orden</button>
     <button data-v="inventario">📦 Inventario</button>
     <button data-v="gastos">💸 Gastos</button>
+    <button data-v="carne">🥩 Carne</button>
     <button data-v="caja">💰 Caja</button>
     <button data-v="historial">🔍 Historial</button>
   </nav>
@@ -133,6 +134,32 @@
       <tbody id="tbodyGastos"></tbody>
     </table>
     <div class="total" id="totalGastosPendientes" style="color:#e74c3c">Total Gastos: $0.00</div>
+  </div>
+</section>
+
+<!-- ============ VISTA CONTROL DE CARNE ============ -->
+<section id="v-carne" class="vista">
+  <div class="card">
+    <h2>🥩 Control de Carne (Kilos / Gramos)</h2>
+    
+    <div class="fila" style="margin: 10px 0; background:#fff7e6; padding:10px; border-radius:8px;">
+      <label>Inicio (kg):</label>
+      <input id="kilosInicio" type="number" step="0.01" min="0" placeholder="Ej. 15.5" style="width:100px">
+      
+      <label>Final (kg):</label>
+      <input id="kilosFin" type="number" step="0.01" min="0" placeholder="Ej. 4.2" style="width:100px">
+      
+      <button class="primario" onclick="guardarCarne()">Guardar Corte</button>
+    </div>
+    <div id="msgCarne" class="msg"></div>
+
+    <h3>Historial de Cortes de Carne</h3>
+    <table>
+      <thead>
+        <tr><th>Fecha</th><th>Inicio (kg)</th><th>Final (kg)</th><th>Diferencia (kg)</th></tr>
+      </thead>
+      <tbody id="tbodyCarne"></tbody>
+    </table>
   </div>
 </section>
 
@@ -246,6 +273,7 @@ document.querySelectorAll('nav button').forEach(b => {
     if (b.dataset.v === 'inventario') { renderInventario(); cargarCategorias(); }
     if (b.dataset.v === 'caja') renderCaja();
     if (b.dataset.v === 'gastos') renderGastos();
+    if (b.dataset.v === 'carne') renderCarne();
     if (b.dataset.v === 'historial') renderHistorial();
   };
 });
@@ -477,6 +505,47 @@ async function crearGasto() {
   msg.textContent = '✅ Gasto registrado';
   document.getElementById('gastoDesc').value = ''; document.getElementById('gastoMonto').value = '';
   renderGastos();
+}
+
+/* ---------- CONTROL DE CARNE ---------- */
+async function renderCarne() {
+  const data = await (await fetch(`${API}/carne`)).json();
+  document.getElementById('tbodyCarne').innerHTML = data.length
+    ? data.map(c => `
+        <tr>
+          <td>${new Date(c.fecha).toLocaleString()}</td>
+          <td>${Number(c.kilos_iniciales).toFixed(2)}</td>
+          <td>${Number(c.kilos_finales).toFixed(2)}</td>
+          <td><b style="color:#e74c3c">${Number(c.diferencia).toFixed(2)} kg</b></td>
+        </tr>`).join('')
+    : '<tr><td colspan="4" style="color:#888">Sin registros de carne</td></tr>';
+}
+
+async function guardarCarne() {
+  const ini = parseFloat(document.getElementById('kilosInicio').value);
+  const fin = parseFloat(document.getElementById('kilosFin').value);
+  const msg = document.getElementById('msgCarne');
+
+  if (isNaN(ini) || isNaN(fin)) {
+    msg.textContent = '⚠️ Ingresa ambos pesos';
+    return;
+  }
+
+  const r = await fetch(`${API}/carne`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ kilos_iniciales: ini, kilos_finales: fin })
+  });
+
+  if (!r.ok) {
+    const e = await r.json();
+    msg.textContent = '⚠️ ' + e.error;
+    return;
+  }
+
+  msg.textContent = '✅ Registro guardado';
+  document.getElementById('kilosInicio').value = '';
+  document.getElementById('kilosFin').value = '';
+  renderCarne();
 }
 
 /* ---------- CAJA ---------- */
