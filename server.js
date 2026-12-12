@@ -9,6 +9,7 @@ import mesasRouter from './routes/mesas.js';
 import ordenesRouter from './routes/ordenes.js';
 import cajaRouter from './routes/caja.js';
 import gastosRouter from './routes/gastos.js'; 
+import carneRouter from './routes/carne.js';
 
 dotenv.config();
 const app = express();
@@ -24,6 +25,7 @@ app.use('/api/mesas', mesasRouter);
 app.use('/api/ordenes', ordenesRouter);
 app.use('/api/caja', cajaRouter);
 app.use('/api/gastos', gastosRouter);
+app.use('/api/carne', carneRouter);
 
 app.get('/api', (req, res) => res.json({ ok: true, msg: 'API Birriería 🍲' }));
 
