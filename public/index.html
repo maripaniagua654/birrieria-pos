@@ -124,25 +124,50 @@
     <div class="fila" style="margin: 10px 0; background:#fff7e6; padding:10px; border-radius:8px;">
       <input id="gastoDesc" placeholder="Descripción (ej. Compra de tortillas)" style="flex:2">
       <input id="gastoMonto" type="number" min="0" step="0.01" placeholder="Monto $" style="width:120px">
+      <select id="gastoPagado">
+        <option value="true">✅ Ya pagado (afecta corte)</option>
+        <option value="false">⏳ Por pagar (crédito)</option>
+      </select>
       <button class="primario" onclick="crearGasto()">Registrar Gasto</button>
     </div>
     <div id="msgGasto" class="msg"></div>
 
-    <h3>Gastos pendientes de corte</h3>
+    <h3>⏳ Por pagar (pendientes de pago)</h3>
+    <table>
+      <thead><tr><th>Fecha</th><th>Descripción</th><th>Monto</th><th>Acción</th></tr></thead>
+      <tbody id="tbodyPorPagar"></tbody>
+    </table>
+
+    <h3>💸 Gastos pagados (pendientes de corte)</h3>
     <table>
       <thead><tr><th>Fecha</th><th>Descripción</th><th>Monto</th></tr></thead>
       <tbody id="tbodyGastos"></tbody>
     </table>
     <div class="total" id="totalGastosPendientes" style="color:#e74c3c">Total Gastos: $0.00</div>
 
-    <h3>📜 Historial completo de gastos</h3>
-    <table>
-      <thead>
-        <tr><th>Fecha</th><th>Descripción</th><th>Monto</th><th>Estado</th></tr>
-      </thead>
-      <tbody id="tbodyHistGastos"></tbody>
-    </table>
-    <div class="total" id="totalHistGastos" style="color:#7a1f1f">Total histórico: $0.00</div>
+    <h3>📜 Historial de gastos por día</h3>
+    <div id="gastosDias">
+      <table>
+        <thead>
+          <tr><th>Fecha</th><th># Gastos</th><th>Total del día</th><th></th></tr>
+        </thead>
+        <tbody id="tbodyGastosDias"></tbody>
+      </table>
+    </div>
+
+    <div id="gastosDetalle" style="display:none">
+      <div class="fila" style="margin:8px 0">
+        <button class="primario" onclick="volverGastosDias()">⬅️ Volver a los días</button>
+        <b id="tituloGastoDia" style="font-size:16px;color:#7a1f1f"></b>
+      </div>
+      <table>
+        <thead>
+          <tr><th>Hora</th><th>Descripción</th><th>Monto</th><th>Estado</th></tr>
+        </thead>
+        <tbody id="tbodyGastosDiaDetalle"></tbody>
+      </table>
+      <div class="total" id="totalGastoDia">Total del día: $0.00</div>
+    </div>
   </div>
 </section>
 
