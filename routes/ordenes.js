@@ -1,4 +1,3 @@
-
 import { Router } from 'express';
 import { pool } from '../db.js';
 const router = Router();
@@ -141,6 +140,64 @@ router.put('/:id/pagar', async (req, res) => {
   } finally { conn.release(); }
 });
 
+/* ---------- Dejar orden como PENDIENTE DE PAGO ---------- */
+router.put('/:id/pendiente', async (req, res) => {
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    await recalcularTotal(conn, req.params.id);
+    await conn.query(
+      "UPDATE orden SET estado='pendiente_pago' WHERE id_orden=?",
+      [req.params.id]
+    );
+    await conn.query(
+      'UPDATE mesa m JOIN orden o ON o.id_mesa=m.id_mesa SET m.estado="libre" WHERE o.id_orden=?',
+      [req.params.id]
+    );
+    await conn.commit();
+    const [[o]] = await pool.query('SELECT * FROM orden WHERE id_orden=?', [req.params.id]);
+    res.json(o);
+  } catch (e) {
+    await conn.rollback();
+    res.status(400).json({ error: e.message });
+  } finally { conn.release(); }
+});
+
+/* ---------- Cobrar una orden pendiente ---------- */
+router.put('/:id/cobrar-pendiente', async (req, res) => {
+  const { metodo_pago } = req.body;
+  if (!['efectivo', 'transferencia'].includes(metodo_pago)) {
+    return res.status(400).json({ error: 'metodo_pago debe ser "efectivo" o "transferencia"' });
+  }
+  try {
+    await pool.query(
+      "UPDATE orden SET estado='pagada', metodo_pago=?, fecha_pago=NOW() WHERE id_orden=? AND estado='pendiente_pago'",
+      [metodo_pago, req.params.id]
+    );
+    const [[o]] = await pool.query('SELECT * FROM orden WHERE id_orden=?', [req.params.id]);
+    res.json(o);
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+/* ---------- Resumen de ventas agrupado por día ---------- */
+router.get('/por-dia', async (req, res) => {
+  const [rows] = await pool.query(`
+    SELECT DATE(o.fecha) AS dia,
+           COUNT(*) AS num_ordenes,
+           SUM(CASE WHEN o.metodo_pago = 'efectivo' THEN o.total ELSE 0 END) AS efectivo,
+           SUM(CASE WHEN o.metodo_pago = 'transferencia' THEN o.total ELSE 0 END) AS transferencia,
+           SUM(o.total) AS total
+      FROM orden o
+     WHERE o.estado = 'pagada'
+     GROUP BY DATE(o.fecha)
+     ORDER BY dia DESC
+     LIMIT 60
+  `);
+  res.json(rows);
+});
+
 router.get('/mesa/:numero', async (req, res) => {
   const [[o]] = await pool.query(
     `SELECT o.* FROM orden o JOIN mesa m ON m.id_mesa=o.id_mesa
@@ -153,24 +210,36 @@ router.get('/mesa/:numero', async (req, res) => {
 
 router.get('/', async (req, res) => {
   const q = (req.query.q || '').trim();
+  const dia = (req.query.dia || '').trim();
+
   let sql = `
     SELECT o.id_orden, o.fecha, o.estado, o.total, o.metodo_pago, o.fecha_pago, m.numero AS mesa
       FROM orden o JOIN mesa m ON m.id_mesa=o.id_mesa
+     WHERE 1=1
   `;
   const params = [];
+
+  if (dia) {
+    sql += ' AND DATE(o.fecha) = ?';
+    params.push(dia);
+  }
+
   if (q) {
-    sql += ` WHERE CAST(o.id_orden AS CHAR) LIKE ?
-             OR CAST(m.numero AS CHAR) LIKE ?
-             OR o.estado LIKE ?
-             OR o.metodo_pago LIKE ?
-             OR o.id_orden IN (
-               SELECT d.id_orden FROM detalle_orden d
-               JOIN producto p ON p.id_producto=d.id_producto
-               WHERE p.nombre LIKE ?)`;
+    sql += ` AND (
+      CAST(o.id_orden AS CHAR) LIKE ?
+      OR CAST(m.numero AS CHAR) LIKE ?
+      OR o.estado LIKE ?
+      OR o.metodo_pago LIKE ?
+      OR o.id_orden IN (
+        SELECT d.id_orden FROM detalle_orden d
+        JOIN producto p ON p.id_producto=d.id_producto
+        WHERE p.nombre LIKE ?)
+    )`;
     const like = `%${q}%`;
     params.push(like, like, like, like, like);
   }
-  sql += ' ORDER BY o.id_orden DESC LIMIT 100';
+
+  sql += ' ORDER BY o.id_orden DESC LIMIT 200';
   const [rows] = await pool.query(sql, params);
   res.json(rows);
 });
