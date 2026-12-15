@@ -237,14 +237,43 @@
 <!-- ============ VISTA HISTORIAL ============ -->
 <section id="v-historial" class="vista">
   <div class="card">
-    <h2>🔍 Historial de órdenes</h2>
-    <div class="fila">
-      <input id="buscar" placeholder="Buscar folio, mesa, método o producto..." style="flex:1" oninput="renderHistorial()">
+    <h2>🔍 Historial de ventas por día</h2>
+
+    <!-- Nivel 1: lista de días -->
+    <div id="histDias">
+      <table>
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Órdenes</th>
+            <th>Efectivo</th>
+            <th>Transfer</th>
+            <th>Total del día</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="tbodyDias"></tbody>
+      </table>
     </div>
-    <table>
-      <thead><tr><th>Folio</th><th>Mesa</th><th>Fecha</th><th>Estado</th><th>Pago</th><th>Total</th><th></th></tr></thead>
-      <tbody id="tbodyHist"></tbody>
-    </table>
+
+    <!-- Nivel 2: detalle de un día (oculto al inicio) -->
+    <div id="histDetalle" style="display:none">
+      <div class="fila" style="margin:8px 0">
+        <button class="primario" onclick="volverDias()">⬅️ Volver a los días</button>
+        <b id="tituloDia" style="font-size:16px;color:#7a1f1f"></b>
+      </div>
+      <div class="fila">
+        <input id="buscar" placeholder="Buscar en este día (folio, mesa, método o producto...)" style="flex:1" oninput="renderDetalleDia()">
+      </div>
+      <table>
+        <thead>
+          <tr><th>Folio</th><th>Mesa</th><th>Hora</th><th>Estado</th><th>Pago</th><th>Total</th><th></th></tr>
+        </thead>
+        <tbody id="tbodyHist"></tbody>
+      </table>
+      <div class="total" id="totalDia">Total del día: $0.00</div>
+    </div>
+
   </div>
 </section>
 
@@ -518,8 +547,22 @@ async function guardarEdicion() {
 }
 
 /* ---------- GASTOS ---------- */
+let diaGastoSeleccionado = null;
+
 async function renderGastos() {
-  // Pendientes
+  // 1. Por pagar
+  const porPagar = await (await fetch(`${API}/gastos/por-pagar`)).json();
+  document.getElementById('tbodyPorPagar').innerHTML = porPagar.length
+    ? porPagar.map(g => `
+        <tr>
+          <td>${new Date(g.fecha).toLocaleString()}</td>
+          <td>${g.descripcion}</td>
+          <td>$${Number(g.monto).toFixed(2)}</td>
+          <td><button class="btn-mini" style="background:#27ae60;color:#fff" onclick="marcarPagado(${g.id_gasto})">✅ Pagar</button></td>
+        </tr>`).join('')
+    : '<tr><td colspan="4" style="color:#888">Sin cuentas por pagar</td></tr>';
+
+  // 2. Pagados pendientes de corte
   const gastos = await (await fetch(`${API}/gastos`)).json();
   let total = 0;
   document.getElementById('tbodyGastos').innerHTML = gastos.length
@@ -530,24 +573,84 @@ async function renderGastos() {
     : '<tr><td colspan="3" style="color:#888">Sin gastos pendientes</td></tr>';
   document.getElementById('totalGastosPendientes').textContent = 'Total Gastos: $' + total.toFixed(2);
 
-  // Historial completo
+  // 3. Historial por día (nivel 1)
+  document.getElementById('gastosDias').style.display = 'block';
+  document.getElementById('gastosDetalle').style.display = 'none';
+  const dias = await (await fetch(`${API}/gastos/por-dia`)).json();
+  document.getElementById('tbodyGastosDias').innerHTML = dias.length
+    ? dias.map(d => `
+        <tr>
+          <td>${new Date(d.dia + 'T12:00:00').toLocaleDateString('es-MX', { weekday:'short', day:'2-digit', month:'short', year:'numeric' })}</td>
+          <td>${d.num_gastos}</td>
+          <td><b>$${Number(d.total).toFixed(2)}</b></td>
+          <td><button class="btn-mini" style="background:#7a1f1f;color:#fff" onclick="abrirDiaGasto('${d.dia}')">Ver detalle ▶</button></td>
+        </tr>`).join('')
+    : '<tr><td colspan="4" style="color:#888">Sin gastos registrados</td></tr>';
+}
+
+async function abrirDiaGasto(dia) {
+  diaGastoSeleccionado = dia;
+  document.getElementById('gastosDias').style.display = 'none';
+  document.getElementById('gastosDetalle').style.display = 'block';
+  document.getElementById('tituloGastoDia').textContent =
+    new Date(dia + 'T12:00:00').toLocaleDateString('es-MX', { weekday:'long', day:'2-digit', month:'long', year:'numeric' });
+  await renderDetalleGastoDia();
+}
+
+function volverGastosDias() {
+  diaGastoSeleccionado = null;
+  renderGastos();
+}
+
+async function renderDetalleGastoDia() {
+  if (!diaGastoSeleccionado) return;
   const hist = await (await fetch(`${API}/gastos/historial`)).json();
-  let totalHist = 0;
-  document.getElementById('tbodyHistGastos').innerHTML = hist.length
-    ? hist.map(g => {
-        totalHist += Number(g.monto);
-        const estado = g.id_corte
-          ? `<span class="badge pagada">Cortado #${g.id_corte}</span>`
-          : `<span class="badge abierta">Pendiente</span>`;
+  const delDia = hist.filter(g => g.fecha.slice(0, 10) === diaGastoSeleccionado);
+  let total = 0;
+
+  document.getElementById('tbodyGastosDiaDetalle').innerHTML = delDia.length
+    ? delDia.map(g => {
+        total += Number(g.monto);
+        let estado;
+        if (!g.pagado) estado = `<span class="badge abierta">⏳ Por pagar</span>`;
+        else if (g.id_corte) estado = `<span class="badge pagada">Cortado #${g.id_corte}</span>`;
+        else estado = `<span class="badge pagada">Pagado</span>`;
         return `<tr>
-          <td>${new Date(g.fecha).toLocaleString()}</td>
+          <td>${new Date(g.fecha).toLocaleTimeString('es-MX', { hour:'2-digit', minute:'2-digit' })}</td>
           <td>${g.descripcion}</td>
           <td>$${Number(g.monto).toFixed(2)}</td>
           <td>${estado}</td>
         </tr>`;
       }).join('')
-    : '<tr><td colspan="4" style="color:#888">Sin gastos registrados</td></tr>';
-  document.getElementById('totalHistGastos').textContent = 'Total histórico: $' + totalHist.toFixed(2);
+    : '<tr><td colspan="4" style="color:#888">Sin gastos para ese día</td></tr>';
+
+  document.getElementById('totalGastoDia').textContent = 'Total del día: $' + total.toFixed(2);
+}
+
+async function crearGasto() {
+  const descripcion = document.getElementById('gastoDesc').value.trim();
+  const monto = parseFloat(document.getElementById('gastoMonto').value);
+  const pagado = document.getElementById('gastoPagado').value === 'true';
+  const msg = document.getElementById('msgGasto');
+
+  if (!descripcion || isNaN(monto)) { msg.textContent = '⚠️ Descripción y monto obligatorios'; return; }
+
+  const r = await fetch(`${API}/gastos`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ descripcion, monto, pagado })
+  });
+
+  if (!r.ok) { const e = await r.json(); msg.textContent = '⚠️ ' + e.error; return; }
+  msg.textContent = pagado ? '✅ Gasto registrado (ya pagado)' : '✅ Guardado como pendiente de pago';
+  document.getElementById('gastoDesc').value = '';
+  document.getElementById('gastoMonto').value = '';
+  renderGastos();
+}
+
+async function marcarPagado(id) {
+  if (!confirm('¿Marcar este gasto como pagado? A partir de ahora afectará tu corte de caja.')) return;
+  await fetch(`${API}/gastos/${id}/pagar`, { method: 'PUT' });
+  renderGastos();
 }
 
 /* ---------- CONTROL DE CARNE ---------- */
@@ -641,13 +744,75 @@ async function hacerCorte() {
   renderCaja();
 }
 
-/* ---------- HISTORIAL ---------- */
+/* ---------- HISTORIAL POR DÍA ---------- */
+let diaSeleccionado = null;
+
 async function renderHistorial() {
-  const q = document.getElementById('buscar').value;
-  const lista = await (await fetch(`${API}/ordenes?q=${encodeURIComponent(q)}`)).json();
+  // Mostrar nivel 1 (días), ocultar nivel 2 (detalle)
+  document.getElementById('histDias').style.display = 'block';
+  document.getElementById('histDetalle').style.display = 'none';
+
+  const dias = await (await fetch(`${API}/ordenes/por-dia`)).json();
+  document.getElementById('tbodyDias').innerHTML = dias.length
+    ? dias.map(d => `
+        <tr>
+          <td>${new Date(d.dia + 'T12:00:00').toLocaleDateString('es-MX', { weekday:'short', day:'2-digit', month:'short', year:'numeric' })}</td>
+          <td>${d.num_ordenes}</td>
+          <td>$${Number(d.efectivo).toFixed(2)}</td>
+          <td>$${Number(d.transferencia).toFixed(2)}</td>
+          <td><b>$${Number(d.total).toFixed(2)}</b></td>
+          <td><button class="btn-mini" style="background:#7a1f1f;color:#fff" onclick="abrirDia('${d.dia}')">Ver detalle ▶</button></td>
+        </tr>`).join('')
+    : '<tr><td colspan="6" style="color:#888">Sin ventas registradas</td></tr>';
+}
+
+async function abrirDia(dia) {
+  diaSeleccionado = dia;
+  document.getElementById('histDias').style.display = 'none';
+  document.getElementById('histDetalle').style.display = 'block';
+  document.getElementById('buscar').value = '';
+  document.getElementById('tituloDia').textContent =
+    new Date(dia + 'T12:00:00').toLocaleDateString('es-MX', { weekday:'long', day:'2-digit', month:'long', year:'numeric' });
+  await renderDetalleDia();
+}
+
+function volverDias() {
+  diaSeleccionado = null;
+  renderHistorial();
+}
+
+async function renderDetalleDia() {
+  if (!diaSeleccionado) return;
+  const q = document.getElementById('buscar').value.trim();
+  const params = new URLSearchParams({ dia: diaSeleccionado });
+  if (q) params.append('q', q);
+
+  const lista = await (await fetch(`${API}/ordenes?${params.toString()}`)).json();
+  let total = 0;
+
   document.getElementById('tbodyHist').innerHTML = lista.length
-    ? lista.map(o => `<tr><td>#${o.id_orden}</td><td>Mesa ${o.mesa}</td><td>${new Date(o.fecha).toLocaleString()}</td><td><span class="badge ${o.estado}">${o.estado}</span></td><td>${o.metodo_pago ? `<span class="badge ${o.metodo_pago}">${o.metodo_pago}</span>` : '-'}</td><td>$${Number(o.total).toFixed(2)}</td><td><button class="btn-mini" onclick="verDetalle(${o.id_orden})">👁️</button></td></tr>`).join('')
-    : '<tr><td colspan="7" style="color:#888">Sin resultados</td></tr>';
+    ? lista.map(o => {
+        total += Number(o.total);
+        let accion = `<button class="btn-mini" onclick="verDetalle(${o.id_orden})">👁️</button>`;
+        if (o.estado === 'pendiente_pago') {
+          accion += ` <button class="btn-mini" style="background:#27ae60;color:#fff" onclick="cobrarPendiente(${o.id_orden}, ${o.total})">💵 Cobrar</button>`;
+        }
+        const pago = o.metodo_pago
+          ? `<span class="badge ${o.metodo_pago}">${o.metodo_pago}</span>`
+          : (o.estado === 'pendiente_pago' ? '<span class="badge abierta">⏳ Por pagar</span>' : '-');
+        return `<tr>
+          <td>#${o.id_orden}</td>
+          <td>Mesa ${o.mesa}</td>
+          <td>${new Date(o.fecha).toLocaleTimeString('es-MX', { hour:'2-digit', minute:'2-digit' })}</td>
+          <td><span class="badge ${o.estado === 'pendiente_pago' ? 'abierta' : o.estado}">${o.estado}</span></td>
+          <td>${pago}</td>
+          <td>$${Number(o.total).toFixed(2)}</td>
+          <td>${accion}</td>
+        </tr>`;
+      }).join('')
+    : '<tr><td colspan="7" style="color:#888">Sin órdenes para ese día</td></tr>';
+
+  document.getElementById('totalDia').textContent = 'Total del día: $' + total.toFixed(2);
 }
 
 async function verDetalle(id) {
