@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#7a1f1f">
-<title>Birriería POS</title>
+<title>Birriería LA CHIAPANECA</title>
 <style>
   *{box-sizing:border-box;font-family:system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
   body{margin:0;background:#f4f1ea;color:#2b1d0e;font-size:15px}
@@ -58,7 +58,6 @@
   </nav>
 </header>
 
-<!-- ============ VISTA ORDEN ============ -->
 <section id="v-orden" class="vista activa">
   <div class="grid">
     <div class="card">
@@ -85,7 +84,6 @@
   </div>
 </section>
 
-<!-- ============ VISTA INVENTARIO ============ -->
 <section id="v-inventario" class="vista">
   <div class="card">
     <h2>📦 Inventario</h2>
@@ -116,7 +114,6 @@
   </div>
 </section>
 
-<!-- ============ VISTA GASTOS ============ -->
 <section id="v-gastos" class="vista">
   <div class="card">
     <h2>💸 Registro de Gastos</h2>
@@ -171,7 +168,6 @@
   </div>
 </section>
 
-<!-- ============ VISTA CONTROL DE CARNE ============ -->
 <section id="v-carne" class="vista">
   <div class="card">
     <h2>🥩 Control de Carne (Kilos / Gramos)</h2>
@@ -197,7 +193,6 @@
   </div>
 </section>
 
-<!-- ============ VISTA CAJA ============ -->
 <section id="v-caja" class="vista">
   <div class="card">
     <h2>💰 Corte de Caja</h2>
@@ -234,12 +229,10 @@
   </div>
 </section>
 
-<!-- ============ VISTA HISTORIAL ============ -->
 <section id="v-historial" class="vista">
   <div class="card">
     <h2>🔍 Historial de ventas por día</h2>
 
-    <!-- Nivel 1: lista de días -->
     <div id="histDias">
       <table>
         <thead>
@@ -256,7 +249,6 @@
       </table>
     </div>
 
-    <!-- Nivel 2: detalle de un día (oculto al inicio) -->
     <div id="histDetalle" style="display:none">
       <div class="fila" style="margin:8px 0">
         <button class="primario" onclick="volverDias()">⬅️ Volver a los días</button>
@@ -273,7 +265,6 @@
       </table>
       <div class="total" id="totalDia">Total del día: $0.00</div>
     </div>
-
   </div>
 </section>
 
@@ -283,9 +274,12 @@
     <h3>💳 Cobrar orden</h3>
     <div class="total-modal" id="modalTotal">$0.00</div>
     <p>Selecciona el método de pago:</p>
-    <div style="display:flex;gap:10px">
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
       <button class="efectivo" style="flex:1" onclick="confirmarPago('efectivo')">💵 Efectivo</button>
       <button class="transfer" style="flex:1" onclick="confirmarPago('transferencia')">🏦 Transferencia</button>
+    </div>
+    <div style="margin-top:10px">
+      <button style="width:100%;background:#f39c12;color:#fff;border:none;padding:10px;border-radius:8px;font-weight:bold;cursor:pointer" onclick="confirmarPendiente()">⏳ Dejar pendiente de pago</button>
     </div>
     <div style="text-align:right;margin-top:14px">
       <button onclick="cerrarModal()">Cancelar</button>
@@ -293,7 +287,6 @@
   </div>
 </div>
 
-<!-- ============ MODAL EDITAR PRODUCTO ============ -->
 <div class="modal-bg" id="modalEditar">
   <div class="modal">
     <h3>✏️ Editar producto</h3>
@@ -324,6 +317,17 @@ let ordenActual = null;
 let productosCache = [];
 let categoriasCache = [];
 let idProductoEditando = null;
+
+/* ---------- FORMATEAR FECHA ---------- */
+function formatearFecha(fechaStr) {
+  if (!fechaStr) return 'Sin fecha';
+  const soloFecha = String(fechaStr).split('T')[0].split(' ')[0];
+  const partes = soloFecha.split('-');
+  if (partes.length !== 3) return fechaStr;
+  const [anio, mes, dia] = partes;
+  const meses = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+  return `${dia} ${meses[parseInt(mes)-1]} ${anio}`;
+}
 
 /* ---------- NAVEGACIÓN ---------- */
 document.querySelectorAll('nav button').forEach(b => {
@@ -458,6 +462,7 @@ function abrirModalPago() {
 function cerrarModal() {
   document.getElementById('modalPago').classList.remove('show');
 }
+
 async function confirmarPago(metodo) {
   const r = await fetch(`${API}/ordenes/${ordenActual.id_orden}/pagar`, {
     method: 'PUT', headers: { 'Content-Type': 'application/json' },
@@ -473,6 +478,25 @@ async function confirmarPago(metodo) {
   cerrarModal();
   document.getElementById('msgOrden').textContent =
     `✅ Orden #${o.id_orden} cobrada en ${metodo} por $${Number(o.total).toFixed(2)}. Mesa liberada.`;
+  ordenActual = null;
+  renderOrdenActual();
+  await cargarBase();
+}
+
+async function confirmarPendiente() {
+  const r = await fetch(`${API}/ordenes/${ordenActual.id_orden}/pendiente`, {
+    method: 'PUT'
+  });
+  if (!r.ok) {
+    const e = await r.json();
+    document.getElementById('msgOrden').textContent = '⚠️ ' + e.error;
+    cerrarModal();
+    return;
+  }
+  const o = await r.json();
+  cerrarModal();
+  document.getElementById('msgOrden').textContent =
+    `⏳ Orden #${o.id_orden} dejada como PENDIENTE DE PAGO por $${Number(o.total).toFixed(2)}. Mesa liberada.`;
   ordenActual = null;
   renderOrdenActual();
   await cargarBase();
@@ -550,7 +574,6 @@ async function guardarEdicion() {
 let diaGastoSeleccionado = null;
 
 async function renderGastos() {
-  // 1. Por pagar
   const porPagar = await (await fetch(`${API}/gastos/por-pagar`)).json();
   document.getElementById('tbodyPorPagar').innerHTML = porPagar.length
     ? porPagar.map(g => `
@@ -562,7 +585,6 @@ async function renderGastos() {
         </tr>`).join('')
     : '<tr><td colspan="4" style="color:#888">Sin cuentas por pagar</td></tr>';
 
-  // 2. Pagados pendientes de corte
   const gastos = await (await fetch(`${API}/gastos`)).json();
   let total = 0;
   document.getElementById('tbodyGastos').innerHTML = gastos.length
@@ -573,14 +595,13 @@ async function renderGastos() {
     : '<tr><td colspan="3" style="color:#888">Sin gastos pendientes</td></tr>';
   document.getElementById('totalGastosPendientes').textContent = 'Total Gastos: $' + total.toFixed(2);
 
-  // 3. Historial por día (nivel 1)
   document.getElementById('gastosDias').style.display = 'block';
   document.getElementById('gastosDetalle').style.display = 'none';
   const dias = await (await fetch(`${API}/gastos/por-dia`)).json();
   document.getElementById('tbodyGastosDias').innerHTML = dias.length
     ? dias.map(d => `
         <tr>
-         <td>${formatearFecha(d.dia)}</td>
+          <td>${formatearFecha(d.dia)}</td>
           <td>${d.num_gastos}</td>
           <td><b>$${Number(d.total).toFixed(2)}</b></td>
           <td><button class="btn-mini" style="background:#7a1f1f;color:#fff" onclick="abrirDiaGasto('${d.dia}')">Ver detalle ▶</button></td>
@@ -603,11 +624,9 @@ function volverGastosDias() {
 
 async function renderDetalleGastoDia() {
   if (!diaGastoSeleccionado) return;
-  
   const hist = await (await fetch(`${API}/gastos/historial`)).json();
   const fechaLimpia = String(diaGastoSeleccionado).split('T')[0].split(' ')[0];
   const delDia = hist.filter(g => String(g.fecha).split('T')[0].split(' ')[0] === fechaLimpia);
-  
   let total = 0;
 
   document.getElementById('tbodyGastosDiaDetalle').innerHTML = delDia.length
@@ -628,6 +647,7 @@ async function renderDetalleGastoDia() {
 
   document.getElementById('totalGastoDia').textContent = 'Total del día: $' + total.toFixed(2);
 }
+
 async function crearGasto() {
   const descripcion = document.getElementById('gastoDesc').value.trim();
   const monto = parseFloat(document.getElementById('gastoMonto').value);
@@ -741,35 +761,14 @@ async function hacerCorte() {
   if (!r.ok) { const e = await r.json(); document.getElementById('msgCaja').textContent = '⚠️ ' + e.error; return; }
   const c = await r.json();
   document.getElementById('msgCaja').textContent = `✅ Corte #${c.id_corte} generado exitosamente.`;
-  document.getElementById('fondoInicial').value = ''; // Limpiar fondo
+  document.getElementById('fondoInicial').value = '';
   renderCaja();
 }
 
 /* ---------- HISTORIAL POR DÍA ---------- */
 let diaSeleccionado = null;
 
- function formatearFecha(fechaStr) {
-  if (!fechaStr) return 'Sin fecha';
-  const soloFecha = String(fechaStr).split('T')[0].split(' ')[0];
-  const partes = soloFecha.split('-');
-  if (partes.length !== 3) return fechaStr;
-  const [anio, mes, dia] = partes;
-  const meses = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
-  return `${dia} ${meses[parseInt(mes)-1]} ${anio}`;
-}
-
-function formatearFecha(fechaStr) {
-  if (!fechaStr) return 'Sin fecha';
-  const soloFecha = String(fechaStr).split('T')[0].split(' ')[0];
-  const partes = soloFecha.split('-');
-  if (partes.length !== 3) return fechaStr;
-  const [anio, mes, dia] = partes;
-  const meses = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
-  return `${dia} ${meses[parseInt(mes)-1]} ${anio}`;
-}
- 
 async function renderHistorial() {
-  // Mostrar nivel 1 (días), ocultar nivel 2 (detalle)
   document.getElementById('histDias').style.display = 'block';
   document.getElementById('histDetalle').style.display = 'none';
 
@@ -777,7 +776,7 @@ async function renderHistorial() {
   document.getElementById('tbodyDias').innerHTML = dias.length
     ? dias.map(d => `
         <tr>
-         <td>${formatearFecha(d.dia)}</td>
+          <td>${formatearFecha(d.dia)}</td>
           <td>${d.num_ordenes}</td>
           <td>$${Number(d.efectivo).toFixed(2)}</td>
           <td>$${Number(d.transferencia).toFixed(2)}</td>
@@ -792,8 +791,7 @@ async function abrirDia(dia) {
   document.getElementById('histDias').style.display = 'none';
   document.getElementById('histDetalle').style.display = 'block';
   document.getElementById('buscar').value = '';
-  document.getElementById('tituloDia').textContent =
-    new Date(dia + 'T12:00:00').toLocaleDateString('es-MX', { weekday:'long', day:'2-digit', month:'long', year:'numeric' });
+  document.getElementById('tituloDia').textContent = formatearFecha(dia);
   await renderDetalleDia();
 }
 
@@ -840,6 +838,21 @@ async function verDetalle(id) {
   const o = await (await fetch(`${API}/ordenes/${id}`)).json();
   const txt = o.items.map(i => `• ${i.cantidad}x ${i.nombre} = $${Number(i.subtotal).toFixed(2)}`).join('\n');
   alert(`Folio #${o.id_orden} — Mesa ${o.mesa}\nEstado: ${o.estado}\nPago: ${o.metodo_pago || '-'}\n\n${txt}\n\nTOTAL: $${Number(o.total).toFixed(2)}`);
+}
+
+async function cobrarPendiente(id, total) {
+  const metodo = prompt(`¿Cómo va a pagar la orden #${id} ($${Number(total).toFixed(2)})?\nEscribe: efectivo o transferencia`).toLowerCase();
+  if (!['efectivo','transferencia'].includes(metodo)) {
+    alert('Método inválido. Debe ser "efectivo" o "transferencia".');
+    return;
+  }
+  const r = await fetch(`${API}/ordenes/${id}/cobrar-pendiente`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ metodo_pago: metodo })
+  });
+  if (!r.ok) { const e = await r.json(); alert('⚠️ ' + e.error); return; }
+  alert(`✅ Orden #${id} cobrada en ${metodo}. Ya aparecerá para tu corte de caja.`);
+  renderDetalleDia();
 }
 
 /* ---------- INIT ---------- */
