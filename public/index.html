@@ -580,7 +580,7 @@ async function renderGastos() {
   document.getElementById('tbodyGastosDias').innerHTML = dias.length
     ? dias.map(d => `
         <tr>
-          <td>${new Date(d.dia + 'T12:00:00').toLocaleDateString('es-MX', { weekday:'short', day:'2-digit', month:'short', year:'numeric' })}</td>
+         <td>${formatearFecha(d.dia)}</td>
           <td>${d.num_gastos}</td>
           <td><b>$${Number(d.total).toFixed(2)}</b></td>
           <td><button class="btn-mini" style="background:#7a1f1f;color:#fff" onclick="abrirDiaGasto('${d.dia}')">Ver detalle ▶</button></td>
@@ -747,6 +747,16 @@ async function hacerCorte() {
 /* ---------- HISTORIAL POR DÍA ---------- */
 let diaSeleccionado = null;
 
+ function formatearFecha(fechaStr) {
+  if (!fechaStr) return 'Sin fecha';
+  const soloFecha = String(fechaStr).split('T')[0].split(' ')[0];
+  const partes = soloFecha.split('-');
+  if (partes.length !== 3) return fechaStr;
+  const [anio, mes, dia] = partes;
+  const meses = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+  return `${dia} ${meses[parseInt(mes)-1]} ${anio}`;
+}
+ 
 async function renderHistorial() {
   // Mostrar nivel 1 (días), ocultar nivel 2 (detalle)
   document.getElementById('histDias').style.display = 'block';
@@ -756,7 +766,7 @@ async function renderHistorial() {
   document.getElementById('tbodyDias').innerHTML = dias.length
     ? dias.map(d => `
         <tr>
-          <td>${new Date(d.dia + 'T12:00:00').toLocaleDateString('es-MX', { weekday:'short', day:'2-digit', month:'short', year:'numeric' })}</td>
+         <td>${formatearFecha(d.dia)}</td>
           <td>${d.num_ordenes}</td>
           <td>$${Number(d.efectivo).toFixed(2)}</td>
           <td>$${Number(d.transferencia).toFixed(2)}</td>
