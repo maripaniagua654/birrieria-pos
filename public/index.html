@@ -494,6 +494,7 @@ async function guardarEdicion() {
 
 /* ---------- GASTOS ---------- */
 async function renderGastos() {
+  // Pendientes
   const gastos = await (await fetch(`${API}/gastos`)).json();
   let total = 0;
   document.getElementById('tbodyGastos').innerHTML = gastos.length
@@ -503,17 +504,25 @@ async function renderGastos() {
       }).join('')
     : '<tr><td colspan="3" style="color:#888">Sin gastos pendientes</td></tr>';
   document.getElementById('totalGastosPendientes').textContent = 'Total Gastos: $' + total.toFixed(2);
-}
-async function crearGasto() {
-  const descripcion = document.getElementById('gastoDesc').value.trim();
-  const monto = parseFloat(document.getElementById('gastoMonto').value);
-  const msg = document.getElementById('msgGasto');
-  if (!descripcion || isNaN(monto)) { msg.textContent = '⚠️ Descripción y monto obligatorios'; return; }
-  const r = await fetch(`${API}/gastos`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ descripcion, monto }) });
-  if (!r.ok) { const e = await r.json(); msg.textContent = '⚠️ ' + e.error; return; }
-  msg.textContent = '✅ Gasto registrado';
-  document.getElementById('gastoDesc').value = ''; document.getElementById('gastoMonto').value = '';
-  renderGastos();
+
+  // Historial completo
+  const hist = await (await fetch(`${API}/gastos/historial`)).json();
+  let totalHist = 0;
+  document.getElementById('tbodyHistGastos').innerHTML = hist.length
+    ? hist.map(g => {
+        totalHist += Number(g.monto);
+        const estado = g.id_corte
+          ? `<span class="badge pagada">Cortado #${g.id_corte}</span>`
+          : `<span class="badge abierta">Pendiente</span>`;
+        return `<tr>
+          <td>${new Date(g.fecha).toLocaleString()}</td>
+          <td>${g.descripcion}</td>
+          <td>$${Number(g.monto).toFixed(2)}</td>
+          <td>${estado}</td>
+        </tr>`;
+      }).join('')
+    : '<tr><td colspan="4" style="color:#888">Sin gastos registrados</td></tr>';
+  document.getElementById('totalHistGastos').textContent = 'Total histórico: $' + totalHist.toFixed(2);
 }
 
 /* ---------- CONTROL DE CARNE ---------- */
