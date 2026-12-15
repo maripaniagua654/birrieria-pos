@@ -592,8 +592,7 @@ async function abrirDiaGasto(dia) {
   diaGastoSeleccionado = dia;
   document.getElementById('gastosDias').style.display = 'none';
   document.getElementById('gastosDetalle').style.display = 'block';
-  document.getElementById('tituloGastoDia').textContent =
-    new Date(dia + 'T12:00:00').toLocaleDateString('es-MX', { weekday:'long', day:'2-digit', month:'long', year:'numeric' });
+  document.getElementById('tituloGastoDia').textContent = formatearFecha(dia);
   await renderDetalleGastoDia();
 }
 
@@ -604,8 +603,11 @@ function volverGastosDias() {
 
 async function renderDetalleGastoDia() {
   if (!diaGastoSeleccionado) return;
+  
   const hist = await (await fetch(`${API}/gastos/historial`)).json();
-  const delDia = hist.filter(g => g.fecha.slice(0, 10) === diaGastoSeleccionado);
+  const fechaLimpia = String(diaGastoSeleccionado).split('T')[0].split(' ')[0];
+  const delDia = hist.filter(g => String(g.fecha).split('T')[0].split(' ')[0] === fechaLimpia);
+  
   let total = 0;
 
   document.getElementById('tbodyGastosDiaDetalle').innerHTML = delDia.length
@@ -626,7 +628,6 @@ async function renderDetalleGastoDia() {
 
   document.getElementById('totalGastoDia').textContent = 'Total del día: $' + total.toFixed(2);
 }
-
 async function crearGasto() {
   const descripcion = document.getElementById('gastoDesc').value.trim();
   const monto = parseFloat(document.getElementById('gastoMonto').value);
@@ -748,6 +749,16 @@ async function hacerCorte() {
 let diaSeleccionado = null;
 
  function formatearFecha(fechaStr) {
+  if (!fechaStr) return 'Sin fecha';
+  const soloFecha = String(fechaStr).split('T')[0].split(' ')[0];
+  const partes = soloFecha.split('-');
+  if (partes.length !== 3) return fechaStr;
+  const [anio, mes, dia] = partes;
+  const meses = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+  return `${dia} ${meses[parseInt(mes)-1]} ${anio}`;
+}
+
+function formatearFecha(fechaStr) {
   if (!fechaStr) return 'Sin fecha';
   const soloFecha = String(fechaStr).split('T')[0].split(' ')[0];
   const partes = soloFecha.split('-');
