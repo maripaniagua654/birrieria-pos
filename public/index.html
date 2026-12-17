@@ -47,7 +47,7 @@
 </head>
 <body>
 <header>
-  <h1>🍲 Birriería LA CHIAPANECA </h1>
+  <h1>🍲 Birriería LA CHIAPANECA</h1>
   <nav>
     <button data-v="orden" class="active">🧾 Orden</button>
     <button data-v="inventario">📦 Inventario</button>
@@ -55,9 +55,11 @@
     <button data-v="carne">🥩 Carne</button>
     <button data-v="caja">💰 Caja</button>
     <button data-v="historial">🔍 Historial</button>
+    <button data-v="porpagar">⏳ Por Pagar</button>
   </nav>
 </header>
 
+<!-- ============ VISTA ORDEN ============ -->
 <section id="v-orden" class="vista activa">
   <div class="grid">
     <div class="card">
@@ -84,6 +86,7 @@
   </div>
 </section>
 
+<!-- ============ VISTA INVENTARIO ============ -->
 <section id="v-inventario" class="vista">
   <div class="card">
     <h2>📦 Inventario</h2>
@@ -114,6 +117,7 @@
   </div>
 </section>
 
+<!-- ============ VISTA GASTOS ============ -->
 <section id="v-gastos" class="vista">
   <div class="card">
     <h2>💸 Registro de Gastos</h2>
@@ -132,7 +136,7 @@
     <h3>⏳ Por pagar (pendientes de pago)</h3>
     <table>
       <thead><tr><th>Fecha</th><th>Descripción</th><th>Monto</th><th>Acción</th></tr></thead>
-      <tbody id="tbodyPorPagar"></tbody>
+      <tbody id="tbodyGastosPorPagar"></tbody>
     </table>
 
     <h3>💸 Gastos pagados (pendientes de corte)</h3>
@@ -168,6 +172,7 @@
   </div>
 </section>
 
+<!-- ============ VISTA CARNE ============ -->
 <section id="v-carne" class="vista">
   <div class="card">
     <h2>🥩 Control de Carne (Kilos / Gramos)</h2>
@@ -193,6 +198,7 @@
   </div>
 </section>
 
+<!-- ============ VISTA CAJA ============ -->
 <section id="v-caja" class="vista">
   <div class="card">
     <h2>💰 Corte de Caja</h2>
@@ -223,12 +229,13 @@
 
     <h3>Historial de cortes</h3>
     <table>
-      <thead><tr><th>#</th><th>Cierre</th><th>Fondo Inicial</th><th>Ventas Efe.</th><th>Ventas Trans.</th><th>Gastos</th><th>Efectivo Real</th></tr></thead>
+      <thead><tr><th>#</th><th>Cierre</th><th>Fondo Inicial</th><th>Ventas Efe.</th><th>Ventas Trans.</th><th>Gastos</th><th>Efectivo Real</th><th>🥩 Carne Final</th></tr></thead>
       <tbody id="tbodyCortes"></tbody>
     </table>
   </div>
 </section>
 
+<!-- ============ VISTA HISTORIAL ============ -->
 <section id="v-historial" class="vista">
   <div class="card">
     <h2>🔍 Historial de ventas por día</h2>
@@ -268,6 +275,20 @@
   </div>
 </section>
 
+<!-- ============ VISTA POR PAGAR ============ -->
+<section id="v-porpagar" class="vista">
+  <div class="card">
+    <h2>⏳ Órdenes pendientes de pago</h2>
+    <table>
+      <thead>
+        <tr><th>Folio</th><th>Mesa</th><th>Fecha</th><th>Total</th><th>Acción</th></tr>
+      </thead>
+      <tbody id="tbodyPorPagar"></tbody>
+    </table>
+    <div class="total" id="totalPorPagar" style="color:#f39c12">Total por cobrar: $0.00</div>
+  </div>
+</section>
+
 <!-- ============ MODAL PAGO ============ -->
 <div class="modal-bg" id="modalPago">
   <div class="modal">
@@ -287,6 +308,7 @@
   </div>
 </div>
 
+<!-- ============ MODAL EDITAR PRODUCTO ============ -->
 <div class="modal-bg" id="modalEditar">
   <div class="modal">
     <h3>✏️ Editar producto</h3>
@@ -342,6 +364,7 @@ document.querySelectorAll('nav button').forEach(b => {
     if (b.dataset.v === 'gastos') renderGastos();
     if (b.dataset.v === 'carne') renderCarne();
     if (b.dataset.v === 'historial') renderHistorial();
+    if (b.dataset.v === 'porpagar') renderPorPagar();
   };
 });
 
@@ -575,7 +598,7 @@ let diaGastoSeleccionado = null;
 
 async function renderGastos() {
   const porPagar = await (await fetch(`${API}/gastos/por-pagar`)).json();
-  document.getElementById('tbodyPorPagar').innerHTML = porPagar.length
+  document.getElementById('tbodyGastosPorPagar').innerHTML = porPagar.length
     ? porPagar.map(g => `
         <tr>
           <td>${new Date(g.fecha).toLocaleString()}</td>
@@ -734,7 +757,8 @@ async function renderCaja() {
     <tr><td>🏦 Ventas por Transferencia</td><td><b>$${data.resumen.transferencia.toFixed(2)}</b></td></tr>
     <tr><td>💸 Gastos pendientes (-)</td><td><b style="color:#e74c3c">$${data.resumen.totalGastos.toFixed(2)}</b></td></tr>
     <tr style="background:#ffe9b8; font-size:15px"><td><b>TOTAL VENTAS</b></td><td><b>$${data.resumen.ventasTotales.toFixed(2)}</b></td></tr>
-    <tr style="background:#d4edda"><td><b>EFECTIVO ESPERADO EN CAJA</b></td><td><b>$${data.resumen.efectivoNeto.toFixed(2)}</b></td></tr>`;
+    <tr style="background:#d4edda"><td><b>EFECTIVO ESPERADO EN CAJA</b></td><td><b>$${data.resumen.efectivoNeto.toFixed(2)}</b></td></tr>
+    <tr style="background:#fdebd0"><td><b>🥩 Carne Final</b></td><td><b>${Number(data.resumen.carneFinal || 0).toFixed(2)} kg</b></td></tr>`;
 
   document.getElementById('tbodyPagadas').innerHTML = data.pendientes.length
     ? data.pendientes.map(o => `<tr><td>#${o.id_orden}</td><td>Mesa ${o.mesa}</td><td><span class="badge ${o.metodo_pago}">${o.metodo_pago || '-'}</span></td><td>$${Number(o.total).toFixed(2)}</td></tr>`).join('')
@@ -751,9 +775,10 @@ async function renderCaja() {
           <td>$${Number(c.total_transferencia).toFixed(2)}</td>
           <td style="color:#e74c3c">-$${Number(c.total_gastos || 0).toFixed(2)}</td>
           <td><b>$${esperado.toFixed(2)}</b></td>
+          <td>${Number(c.carne_usada || 0).toFixed(2)} kg</td>
         </tr>`;
       }).join('')
-    : '<tr><td colspan="7" style="color:#888">Sin cortes registrados</td></tr>';
+    : '<tr><td colspan="8" style="color:#888">Sin cortes registrados</td></tr>';
 }
 
 async function hacerCorte() {
@@ -840,6 +865,25 @@ async function verDetalle(id) {
   alert(`Folio #${o.id_orden} — Mesa ${o.mesa}\nEstado: ${o.estado}\nPago: ${o.metodo_pago || '-'}\n\n${txt}\n\nTOTAL: $${Number(o.total).toFixed(2)}`);
 }
 
+/* ---------- ÓRDENES POR PAGAR ---------- */
+async function renderPorPagar() {
+  const pend = await (await fetch(`${API}/ordenes/por-pagar`)).json();
+  let total = 0;
+  document.getElementById('tbodyPorPagar').innerHTML = pend.length
+    ? pend.map(o => {
+        total += Number(o.total);
+        return `<tr>
+          <td>#${o.id_orden}</td>
+          <td>Mesa ${o.mesa}</td>
+          <td>${new Date(o.fecha).toLocaleString()}</td>
+          <td>$${Number(o.total).toFixed(2)}</td>
+          <td><button class="btn-mini" style="background:#27ae60;color:#fff" onclick="cobrarPendiente(${o.id_orden}, ${o.total})">💵 Cobrar</button></td>
+        </tr>`;
+      }).join('')
+    : '<tr><td colspan="5" style="color:#888">Sin cuentas por cobrar</td></tr>';
+  document.getElementById('totalPorPagar').textContent = 'Total por cobrar: $' + total.toFixed(2);
+}
+
 async function cobrarPendiente(id, total) {
   const metodo = prompt(`¿Cómo va a pagar la orden #${id} ($${Number(total).toFixed(2)})?\nEscribe: efectivo o transferencia`).toLowerCase();
   if (!['efectivo','transferencia'].includes(metodo)) {
@@ -852,7 +896,8 @@ async function cobrarPendiente(id, total) {
   });
   if (!r.ok) { const e = await r.json(); alert('⚠️ ' + e.error); return; }
   alert(`✅ Orden #${id} cobrada en ${metodo}. Ya aparecerá para tu corte de caja.`);
-  renderDetalleDia();
+  renderPorPagar();
+  renderHistorial();
 }
 
 /* ---------- INIT ---------- */
