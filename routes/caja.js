@@ -79,9 +79,9 @@ router.post('/corte', async (req, res) => {
 
     // Insertamos el corte (carne_usada guarda el final; el inicio lo guardamos en otra columna si quieres)
     const [ins] = await conn.query(
-      `INSERT INTO corte_caja (fecha_cierre, total_ventas, total_efectivo, total_transferencia, total_gastos, num_ordenes, fondo_inicial, carne_usada)
-       VALUES (NOW(), ?, ?, ?, ?, ?, ?, ?)`,
-      [ventasTotales, totalEfectivo, totalTransfer, totalGastos, pendientes.length, fondoActual, carneFinal]
+           `INSERT INTO corte_caja (fecha_cierre, total_ventas, total_efectivo, total_transferencia, total_gastos, num_ordenes, fondo_inicial, carne_inicial, carne_final, carne_usada)
+       VALUES (NOW(), ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [ventasTotales, totalEfectivo, totalTransfer, totalGastos, pendientes.length, fondoActual, carneInicio, carneFinal, carneFinal]
     );
     const idCorte = ins.insertId;
 
