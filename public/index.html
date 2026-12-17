@@ -228,11 +228,16 @@
     </table>
 
     <h3>Historial de cortes</h3>
-    <table>
-      <thead><tr><th>#</th><th>Cierre</th><th>Fondo Inicial</th><th>Ventas Efe.</th><th>Ventas Trans.</th><th>Gastos</th><th>Efectivo Real</th><th>🥩 Carne Final</th></tr></thead>
-      <tbody id="tbodyCortes"></tbody>
-    </table>
-  </div>
+<table>
+  <thead>
+    <tr>
+      <th>#</th><th>Cierre</th><th>Fondo</th><th>Ventas Efe.</th><th>Ventas Trans.</th>
+      <th>Gastos</th><th>Efectivo Real</th><th>🥩 Inicial</th><th>🥩 Final</th>
+    </tr>
+  </thead>
+  <tbody id="tbodyCortes"></tbody>
+</table>
+</div>
 </section>
 
 <!-- ============ VISTA HISTORIAL ============ -->
@@ -758,6 +763,7 @@ async function renderCaja() {
     <tr><td>💸 Gastos pendientes (-)</td><td><b style="color:#e74c3c">$${data.resumen.totalGastos.toFixed(2)}</b></td></tr>
     <tr style="background:#ffe9b8; font-size:15px"><td><b>TOTAL VENTAS</b></td><td><b>$${data.resumen.ventasTotales.toFixed(2)}</b></td></tr>
     <tr style="background:#d4edda"><td><b>EFECTIVO ESPERADO EN CAJA</b></td><td><b>$${data.resumen.efectivoNeto.toFixed(2)}</b></td></tr>
+        <tr style="background:#fdebd0"><td><b>🥩 Carne Inicial</b></td><td><b>${Number(data.resumen.carneInicio || 0).toFixed(2)} kg</b></td></tr>
     <tr style="background:#fdebd0"><td><b>🥩 Carne Final</b></td><td><b>${Number(data.resumen.carneFinal || 0).toFixed(2)} kg</b></td></tr>`;
 
   document.getElementById('tbodyPagadas').innerHTML = data.pendientes.length
@@ -775,10 +781,11 @@ async function renderCaja() {
           <td>$${Number(c.total_transferencia).toFixed(2)}</td>
           <td style="color:#e74c3c">-$${Number(c.total_gastos || 0).toFixed(2)}</td>
           <td><b>$${esperado.toFixed(2)}</b></td>
-          <td>${Number(c.carne_usada || 0).toFixed(2)} kg</td>
+          <td>${Number(c.carne_inicial || 0).toFixed(2)} kg</td>
+          <td>${Number(c.carne_final || c.carne_usada || 0).toFixed(2)} kg</td>
         </tr>`;
       }).join('')
-    : '<tr><td colspan="8" style="color:#888">Sin cortes registrados</td></tr>';
+    : '<tr><td colspan="9" style="color:#888">Sin cortes registrados</td></tr>';
 }
 
 async function hacerCorte() {
