@@ -181,6 +181,17 @@ router.put('/:id/cobrar-pendiente', async (req, res) => {
   }
 });
 
+/* ---------- Todas las órdenes pendientes de pago ---------- */
+router.get('/por-pagar', async (req, res) => {
+  const [rows] = await pool.query(`
+    SELECT o.id_orden, o.fecha, o.total, o.estado, m.numero AS mesa
+      FROM orden o JOIN mesa m ON m.id_mesa=o.id_mesa
+     WHERE o.estado = 'pendiente_pago'
+     ORDER BY o.id_orden DESC
+  `);
+  res.json(rows);
+});
+
 /* ---------- Resumen de ventas agrupado por día ---------- */
 router.get('/por-dia', async (req, res) => {
   const [rows] = await pool.query(`
