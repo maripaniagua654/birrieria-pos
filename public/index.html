@@ -782,7 +782,7 @@ async function renderCaja() {
           <td style="color:#e74c3c">-$${Number(c.total_gastos || 0).toFixed(2)}</td>
           <td><b>$${esperado.toFixed(2)}</b></td>
           <td>${Number(c.carne_inicial || 0).toFixed(2)} kg</td>
-          <td>${Number(c.carne_final || c.carne_usada || 0).toFixed(2)} kg</td>
+          <td>${Number(c.carne_final || 0).toFixed(2)} kg</td>
         </tr>`;
       }).join('')
     : '<tr><td colspan="9" style="color:#888">Sin cortes registrados</td></tr>';
